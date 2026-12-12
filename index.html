@@ -10,6 +10,8 @@
   <title>Tag Platformer — Retro Pixel Arcade</title>
   <!-- Inline PWA Manifest for Fullscreen Landscape Home-Screen Launch -->
   <link rel="manifest" href='data:application/manifest+json;utf8,{"name":"Tag Platformer","short_name":"TagArcade","display":"fullscreen","orientation":"landscape","background_color":"#121614","theme_color":"#121614","start_url":"."}' />
+  <!-- CrazyGames SDK v3 (Automatically activates on CrazyGames; safely ignored on GitHub/Local) -->
+  <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -43,7 +45,9 @@
       transform-origin: center center !important;
     }
     #gameWrapper.force-landscape #menuOverlay,
-    #gameWrapper.force-landscape #roundOverOverlay {
+    #gameWrapper.force-landscape #roundOverOverlay,
+    #gameWrapper.force-landscape #skinLockerOverlay,
+    #gameWrapper.force-landscape #rewardAdModal {
       position: absolute !important;
       inset: 0 !important;
       width: 100% !important;
@@ -54,15 +58,6 @@
       display: none !important;
       opacity: 0 !important;
       pointer-events: none !important;
-    }
-    html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background-color: #161b18;
-      font-family: 'Inter', sans-serif;
     }
     .pixel-font {
       font-family: 'Press Start 2P', monospace;
@@ -88,7 +83,7 @@
       display: block;
     }
     .pixel-panel {
-      background: rgba(18, 24, 21, 0.94);
+      background: rgba(18, 24, 21, 0.95);
       border: 4px solid #0b0e0d;
       box-shadow: 0 10px 0 rgba(0, 0, 0, 0.55), inset 0 2px 0 rgba(255, 255, 255, 0.12);
     }
@@ -101,7 +96,6 @@
       transform: translateY(3px);
       box-shadow: 0 1px 0 #0b0e0d;
     }
-    /* Custom compact scrollbar for modal on small viewports */
     ::-webkit-scrollbar { width: 6px; }
     ::-webkit-scrollbar-track { background: #111614; }
     ::-webkit-scrollbar-thumb { background: #3f5248; border-radius: 3px; }
@@ -115,6 +109,11 @@
 
     <!-- Top-Right Floating Utility Controls -->
     <div id="topUtilityBar" class="absolute top-2.5 right-2.5 z-40 flex items-center gap-1.5 sm:gap-2">
+      <button id="btnOpenSkinsHud" title="Unlock & Equip Skins"
+        class="pixel-btn bg-amber-400 hover:bg-amber-300 text-slate-950 px-2.5 py-2 rounded-lg text-[11px] sm:text-xs font-extrabold flex items-center gap-1 cursor-pointer">
+        <span>🎨</span>
+        <span class="hidden sm:inline">Skins</span>
+      </button>
       <button id="btnLandscapeFullscreen" title="Enter Fullscreen Landscape"
         class="pixel-btn bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-2.5 py-2 rounded-lg text-[11px] sm:text-xs font-extrabold flex items-center gap-1 cursor-pointer">
         <span>⛶</span>
@@ -140,23 +139,43 @@
       </button>
     </div>
 
-    <!-- Top-Left Persistent Scoreboard Pill -->
-    <div id="hudScoreboard" class="absolute top-2.5 left-2.5 z-30 flex flex-wrap items-center gap-1.5 pointer-events-none">
-      <!-- Dynamically populated with active player badges -->
+    <!-- Top-Left Persistent Scoreboard & Coin Pill -->
+    <div class="absolute top-2.5 left-2.5 z-30 flex flex-wrap items-center gap-1.5">
+      <button id="hudCoinsBtn" title="Open Skin Shop"
+        class="pixel-btn bg-amber-950/95 hover:bg-amber-900 text-amber-300 px-2.5 py-1 rounded-lg text-[11px] font-extrabold flex items-center gap-1 cursor-pointer">
+        <span>🪙</span>
+        <span id="hudCoinCount">100</span>
+      </button>
+      <div id="hudScoreboard" class="flex flex-wrap items-center gap-1.5 pointer-events-none">
+        <!-- Dynamically populated with active player badges -->
+      </div>
     </div>
 
     <!-- Start / Settings Overlay -->
     <div id="menuOverlay" class="absolute inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-black/55 backdrop-blur-[2px]">
-        <div class="pixel-panel rounded-2xl w-full max-w-2xl max-h-full overflow-y-auto p-4 sm:p-5 text-white">
-  <div class="text-center mb-4">
-    <h1 class="pixel-font text-xl sm:text-3xl text-amber-400 text-outline">TAG PLATFORMER</h1>
+      <div class="pixel-panel rounded-2xl w-full max-w-2xl max-h-full overflow-y-auto p-4 sm:p-5 text-white">
+        <div class="text-center mb-3">
+          <h1 class="pixel-font text-xl sm:text-3xl text-amber-400 text-outline">TAG PLATFORMER</h1>
           <p class="text-xs text-slate-300 mt-1.5">
             Run, jump & dodge! Don't hold the <span class="text-rose-400 font-bold">Red Arrow</span> when the clock hits <span class="font-mono font-bold text-white">00:00</span>.
           </p>
         </div>
 
+        <!-- Progression & Rewards Strip -->
+        <div class="flex flex-wrap items-center justify-center gap-2 mb-3.5">
+          <div class="bg-slate-900/95 border border-slate-700 px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-slate-200">
+            🏆 Best Arcade Wave: <span id="bestWaveLabel" class="text-amber-400 font-extrabold">Wave 1</span>
+          </div>
+          <button id="btnDailyBonus" class="pixel-btn bg-amber-500 hover:bg-amber-400 text-slate-950 px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold cursor-pointer">
+            🎁 Daily Gift (+75 🪙)
+          </button>
+          <button id="btnOpenSkinsMenu" class="pixel-btn bg-purple-600 hover:bg-purple-500 text-white px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold cursor-pointer">
+            🎨 Skins (9)
+          </button>
+        </div>
+
         <!-- Mode & Arena Grid -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 mb-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 mb-3.5">
           <!-- Game Mode -->
           <div class="bg-slate-900/90 p-3 rounded-xl border border-slate-700/80">
             <label class="block text-[11px] font-extrabold uppercase tracking-wider text-emerald-400 mb-2">
@@ -166,18 +185,18 @@
               <button data-mode="1p" class="mode-btn pixel-btn bg-emerald-500 text-slate-950 font-extrabold text-xs py-2 px-2 rounded-lg cursor-pointer">
                 1P vs Bot
               </button>
+              <button data-mode="arcade" class="mode-btn pixel-btn bg-slate-800 text-amber-300 font-bold text-xs py-2 px-2 rounded-lg cursor-pointer">
+                🏆 Arcade Waves
+              </button>
               <button data-mode="2p" class="mode-btn pixel-btn bg-slate-800 text-slate-200 font-bold text-xs py-2 px-2 rounded-lg cursor-pointer">
                 2P Local
-              </button>
-              <button data-mode="3p" class="mode-btn pixel-btn bg-slate-800 text-slate-200 font-bold text-xs py-2 px-2 rounded-lg cursor-pointer">
-                3P Local
               </button>
               <button data-mode="4p" class="mode-btn pixel-btn bg-slate-800 text-slate-200 font-bold text-xs py-2 px-2 rounded-lg cursor-pointer">
                 4P Chaos
               </button>
             </div>
 
-            <!-- Bot Difficulty (visible in 1P mode) -->
+            <!-- Bot Difficulty (visible in 1P & Arcade modes) -->
             <div id="botDiffRow" class="mt-2.5 pt-2.5 border-t border-slate-800 flex items-center justify-between gap-2">
               <span class="text-[11px] font-bold text-slate-300">Bot Skill:</span>
               <div class="flex gap-1" id="botDiffSelector">
@@ -199,7 +218,7 @@
                 <span class="text-[10px] opacity-80">Girders</span>
               </button>
               <button data-arena="bounce" class="arena-btn w-full text-left px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-200 border border-slate-700 flex items-center justify-between cursor-pointer">
-                <span> 🌀Bounce Factory</span>
+                <span>🌀 Bounce Factory</span>
                 <span class="text-[10px] text-emerald-400">Springs + Wrap</span>
               </button>
               <button data-arena="ruins" class="arena-btn w-full text-left px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-200 border border-slate-700 flex items-center justify-between cursor-pointer">
@@ -211,7 +230,7 @@
         </div>
 
         <!-- Match Rules -->
-        <div class="bg-slate-900/90 p-3 rounded-xl border border-slate-700/80 mb-4">
+        <div class="bg-slate-900/90 p-3 rounded-xl border border-slate-700/80 mb-3.5">
           <label class="block text-[11px] font-extrabold uppercase tracking-wider text-sky-400 mb-2">
             3. Match Rules
           </label>
@@ -249,7 +268,7 @@
         </div>
 
         <!-- Controls Legend -->
-        <div class="bg-slate-950/80 px-3 py-2.5 rounded-xl border border-slate-800 mb-5 text-[11px] text-slate-300 grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <div class="bg-slate-950/80 px-3 py-2 rounded-xl border border-slate-800 mb-4 text-[11px] text-slate-300 grid grid-cols-2 sm:grid-cols-4 gap-2">
           <div class="flex items-center gap-1.5">
             <span class="w-3 h-3 rounded-sm bg-rose-500 border border-black inline-block"></span>
             <span><strong class="text-white">P1:</strong> W A S D</span>
@@ -266,7 +285,7 @@
             <span class="w-3 h-3 rounded-sm bg-emerald-500 border border-black inline-block"></span>
             <span><strong class="text-white">P4:</strong> T F G H</span>
           </div>
-          <div class="col-span-2 sm:col-span-4 text-[10px] text-slate-400 border-t border-slate-800/80 pt-1.5">
+          <div class="col-span-2 sm:col-span-4 text-[10px] text-slate-400 border-t border-slate-800/80 pt-1">
             Tip: Press <strong class="text-slate-200">Down (S / ↓ / K / G)</strong> while standing on an orange girder to drop straight through!
           </div>
         </div>
@@ -278,24 +297,70 @@
       </div>
     </div>
 
+    <!-- Skin Locker Overlay -->
+    <div id="skinLockerOverlay" class="hidden absolute inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-[2px]">
+      <div class="pixel-panel rounded-2xl w-full max-w-xl max-h-full overflow-y-auto p-4 sm:p-5 text-white">
+        <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-800">
+          <div>
+            <h2 class="pixel-font text-sm sm:text-base text-amber-400 text-outline-sm">SKIN LOCKER</h2>
+            <p class="text-[11px] text-slate-300 mt-1">Customize P1 with hats, visors & pixel styles</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="bg-amber-950 border border-amber-500 text-amber-300 px-2.5 py-1 rounded-lg text-xs font-extrabold">
+              🪙 <span id="lockerCoinCount">100</span>
+            </span>
+            <button id="btnCloseLocker" class="pixel-btn bg-slate-800 hover:bg-slate-700 text-white px-2.5 py-1.5 rounded-lg text-xs font-extrabold cursor-pointer">
+              ✕
+            </button>
+          </div>
+        </div>
+
+        <div id="skinLockerGrid" class="grid grid-cols-3 gap-2.5 mb-4">
+          <!-- Populated dynamically -->
+        </div>
+
+        <div class="bg-slate-900/95 border border-slate-700 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs text-slate-300 font-semibold">Need more coins to unlock a rare skin?</span>
+          <button id="btnWatchAdCoins" class="pixel-btn bg-amber-500 hover:bg-amber-400 text-slate-950 px-3 py-2 rounded-lg text-xs font-extrabold cursor-pointer">
+            🎬 Watch Ad (+100 🪙)
+          </button>
+        </div>
+      </div>
+    </div>
+
     <!-- Round End / Game Over Modal -->
     <div id="roundOverOverlay" class="hidden absolute inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/65 backdrop-blur-[2px]">
-      <div class="pixel-panel rounded-2xl w-full max-w-md p-6 text-white text-center">
-        <div class="pixel-font text-xs text-rose-400 uppercase tracking-widest mb-2">TIME'S UP!</div>
-        <h2 id="roundResultTitle" class="pixel-font text-xl sm:text-2xl text-amber-400 text-outline mb-2 leading-snug">
+      <div class="pixel-panel rounded-2xl w-full max-w-md max-h-full overflow-y-auto p-5 text-white text-center">
+        <div class="pixel-font text-xs text-rose-400 uppercase tracking-widest mb-1.5">TIME'S UP!</div>
+        <h2 id="roundResultTitle" class="pixel-font text-lg sm:text-2xl text-amber-400 text-outline mb-1.5 leading-snug">
           BLUE ESCAPED!
         </h2>
-        <p id="roundResultSubtitle" class="text-xs sm:text-sm text-slate-300 mb-5">
+        <p id="roundResultSubtitle" class="text-xs text-slate-300 mb-3">
           Red was caught holding the Red Arrow when the timer hit 00:00!
         </p>
 
+        <!-- Coins Earned Banner -->
+        <div id="roundCoinsEarned" class="bg-amber-950/90 border-2 border-amber-500 text-amber-300 rounded-xl py-2 px-3 text-xs sm:text-sm font-extrabold mb-3">
+          🪙 +50 Coins Earned!
+        </div>
+
+        <!-- Rewarded Ad Bonus Row -->
+        <div class="flex gap-2 mb-3">
+          <button id="btnReviveWaveAd" class="hidden pixel-btn flex-1 py-2.5 bg-purple-600 hover:bg-purple-500 text-white font-extrabold text-xs rounded-xl cursor-pointer">
+            🎬 Revive Wave
+          </button>
+          <button id="btnDoubleCoinsAd" class="pixel-btn flex-1 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs rounded-xl cursor-pointer">
+            🎬 2X Match Coins
+          </button>
+        </div>
+
         <!-- Session Scoreboard -->
-        <div class="bg-slate-900/95 border border-slate-700 rounded-xl p-3.5 mb-5">
+        <div class="bg-slate-900/95 border border-slate-700 rounded-xl p-3 mb-4">
           <div class="flex items-center justify-between text-[11px] font-extrabold uppercase tracking-wider text-slate-400 pb-2 mb-2 border-b border-slate-800">
             <span>Session Scoreboard</span>
             <button id="btnResetScores" class="text-rose-400 hover:text-rose-300 underline cursor-pointer">Reset</button>
           </div>
-          <div id="roundScoreList" class="space-y-2">
+          <div id="roundScoreList" class="space-y-1.5">
             <!-- Populated dynamically -->
           </div>
         </div>
@@ -311,9 +376,23 @@
       </div>
     </div>
 
+    <!-- Local Rewarded Ad Fallback Modal (Used when testing outside CrazyGames) -->
+    <div id="rewardAdModal" class="hidden absolute inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-[3px]">
+      <div class="pixel-panel rounded-2xl w-full max-w-xs p-5 text-white text-center">
+        <div class="text-[10px] font-extrabold uppercase tracking-widest text-sky-400 mb-2">SPONSORED REWARD</div>
+        <div class="bg-slate-950 border-2 border-slate-800 rounded-xl p-5 mb-4">
+          <div class="text-3xl mb-2">🎮</div>
+          <div class="text-xs font-bold text-slate-200">Reward unlocking in...</div>
+          <div id="rewardAdTimer" class="pixel-font text-xl text-amber-400 mt-2">4s</div>
+        </div>
+        <button id="btnClaimSimulatedAd" disabled class="pixel-btn w-full py-3 bg-emerald-500 disabled:opacity-50 text-slate-950 pixel-font text-xs rounded-xl cursor-pointer">
+          PLEASE WAIT...
+        </button>
+      </div>
+    </div>
+
     <!-- On-Screen Multi-Touch Landscape Controls -->
     <div id="touchControls" class="hidden absolute inset-x-0 bottom-3 z-30 px-4 sm:px-7 flex items-end justify-between pointer-events-none">
-      <!-- D-Pad Left / Right -->
       <div class="flex items-center gap-3.5 sm:gap-5 pointer-events-auto">
         <button id="touchLeft" class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-slate-900/70 active:bg-emerald-500/85 border-[3px] border-white/35 text-white text-2xl sm:text-3xl font-black flex items-center justify-center shadow-xl">
           ◀
@@ -323,7 +402,6 @@
         </button>
       </div>
 
-      <!-- Action Buttons Drop / Jump -->
       <div class="flex items-center gap-3.5 sm:gap-5 pointer-events-auto">
         <button id="touchDown" class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-slate-900/70 active:bg-amber-500/85 border-[3px] border-white/35 text-white text-lg sm:text-xl font-black flex flex-col items-center justify-center shadow-xl">
           <span>▼</span>
@@ -340,12 +418,150 @@
   <script>
     /**
      * ============================================================================
-     * TAG PLATFORMER — Complete Retro Pixel-Art 2D Arcade Engine
-     * Inspired by Kai Nakamura's #35 Tag Platformer & classic browser tag games.
+     * TAG PLATFORMER — Retro Pixel-Art 2D Arcade Engine + Portal Monetization
      * ============================================================================
      */
 
-    // --- 1. RETRO WEB AUDIO SYNTHESIZER (8-BIT SFX) ---
+    // --- 1. PERSISTENT COINS, SKINS & PROGRESSION ---
+    const SAVE_KEY = 'tag_platformer_save_v2';
+    let playerSave = {
+      coins: 100,
+      unlockedSkins: ['classic'],
+      equippedSkin: 'classic',
+      bestWave: 1,
+      lastDailyDate: ''
+    };
+
+    try {
+      const savedRaw = localStorage.getItem(SAVE_KEY);
+      if (savedRaw) {
+        playerSave = Object.assign(playerSave, JSON.parse(savedRaw));
+      }
+    } catch (e) {}
+
+    function saveProgress() {
+      try {
+        localStorage.setItem(SAVE_KEY, JSON.stringify(playerSave));
+      } catch (e) {}
+      updateProgressionUI();
+    }
+
+    const SKINS = [
+      { id: 'classic', name: 'Crimson', price: 0, color: '#e62e2e', darkColor: '#9e1919', lightColor: '#ff6b6b', hat: 'none' },
+      { id: 'cyber', name: 'Cyber Cyan', price: 150, color: '#06b6d4', darkColor: '#155e75', lightColor: '#67e8f9', hat: 'visor' },
+      { id: 'gold', name: 'Royal Gold', price: 300, color: '#f2b718', darkColor: '#a87907', lightColor: '#ffe07d', hat: 'crown' },
+      { id: 'ninja', name: 'Shadow Ninja', price: 450, color: '#334155', darkColor: '#0f172a', lightColor: '#94a3b8', hat: 'bandana' },
+      { id: 'slime', name: 'Toxic Slime', price: 600, color: '#22b845', darkColor: '#126e27', lightColor: '#69ed86', hat: 'none' },
+      { id: 'magma', name: 'Magma Imp', price: 800, color: '#ea580c', darkColor: '#9a3412', lightColor: '#fdba74', hat: 'horns' },
+      { id: 'angel', name: 'Sky Angel', price: 1000, color: '#38bdf8', darkColor: '#0369a1', lightColor: '#bae6fd', hat: 'halo' },
+      { id: 'mecha', name: 'Mecha Bot', price: 1250, color: '#94a3b8', darkColor: '#475569', lightColor: '#f1f5f9', hat: 'antenna' },
+      { id: 'cosmic', name: 'Cosmic Glitch', price: 1500, color: '#9333ea', darkColor: '#581c87', lightColor: '#e9d5ff', hat: 'crown', adUnlock: true }
+    ];
+
+    function getEquippedSkin() {
+      return SKINS.find(s => s.id === playerSave.equippedSkin) || SKINS[0];
+    }
+
+    // --- 2. CRAZYGAMES SDK v3 WRAPPER (QA COMPLIANT) ---
+    let cgSdkReady = false;
+    let totalRoundsFinished = 0;
+
+    (async function initPortalSDK() {
+      try {
+        if (window.CrazyGames && window.CrazyGames.SDK) {
+          await window.CrazyGames.SDK.init();
+          cgSdkReady = true;
+        }
+      } catch (e) {
+        cgSdkReady = false;
+      }
+    })();
+
+    const PortalSDK = {
+      gameplayStart() {
+        try {
+          if (cgSdkReady && window.CrazyGames?.SDK?.game) {
+            window.CrazyGames.SDK.game.gameplayStart();
+          }
+        } catch (e) {}
+      },
+      gameplayStop() {
+        try {
+          if (cgSdkReady && window.CrazyGames?.SDK?.game) {
+            window.CrazyGames.SDK.game.gameplayStop();
+          }
+        } catch (e) {}
+      },
+      happytime() {
+        try {
+          if (cgSdkReady && window.CrazyGames?.SDK?.game) {
+            window.CrazyGames.SDK.game.happytime();
+          }
+        } catch (e) {}
+      },
+      requestMidgameAd(onComplete) {
+        if (cgSdkReady && window.CrazyGames?.SDK?.ad) {
+          const wasMuted = sfx.muted;
+          try {
+            window.CrazyGames.SDK.ad.requestAd('midgame', {
+              adStarted: () => { sfx.muted = true; },
+              adFinished: () => { sfx.muted = wasMuted; if (onComplete) onComplete(); },
+              adError: () => { sfx.muted = wasMuted; if (onComplete) onComplete(); }
+            });
+            return;
+          } catch (e) {
+            sfx.muted = wasMuted;
+          }
+        }
+        if (onComplete) onComplete();
+      },
+      requestRewardedAd(onRewarded) {
+        if (cgSdkReady && window.CrazyGames?.SDK?.ad) {
+          const wasMuted = sfx.muted;
+          try {
+            window.CrazyGames.SDK.ad.requestAd('rewarded', {
+              adStarted: () => { sfx.muted = true; },
+              adFinished: () => { sfx.muted = wasMuted; if (onRewarded) onRewarded(); },
+              adError: () => { sfx.muted = wasMuted; }
+            });
+            return;
+          } catch (e) {
+            sfx.muted = wasMuted;
+          }
+        }
+        openSimulatedRewardModal(onRewarded);
+      }
+    };
+
+    function openSimulatedRewardModal(onRewarded) {
+      const modal = document.getElementById('rewardAdModal');
+      const timerEl = document.getElementById('rewardAdTimer');
+      const claimBtn = document.getElementById('btnClaimSimulatedAd');
+      modal.classList.remove('hidden');
+
+      let sec = 4;
+      timerEl.innerText = `${sec}s`;
+      claimBtn.disabled = true;
+      claimBtn.innerText = 'PLEASE WAIT...';
+
+      const iv = setInterval(() => {
+        sec -= 1;
+        if (sec > 0) {
+          timerEl.innerText = `${sec}s`;
+        } else {
+          clearInterval(iv);
+          timerEl.innerText = 'READY!';
+          claimBtn.disabled = false;
+          claimBtn.innerText = 'CLAIM REWARD ▶';
+          claimBtn.onclick = () => {
+            modal.classList.add('hidden');
+            if (onRewarded) onRewarded();
+          };
+        }
+      }, 1000);
+    }
+
+    // --- 3. RETRO WEB AUDIO SYNTHESIZER (8-BIT SFX) ---
     class RetroAudio {
       constructor() {
         this.ctx = null;
@@ -408,7 +624,6 @@
       }
 
       tag() {
-        // Sharp electric zap + freeze bass thud
         this.playTone(620, 140, 0.16, 'sawtooth', 0.18, 0);
         this.playTone(150, 55, 0.24, 'square', 0.2, 0.05);
       }
@@ -417,6 +632,11 @@
         this.playTone(440, 554, 0.08, 'square', 0.11, 0);
         this.playTone(554, 659, 0.08, 'square', 0.11, 0.07);
         this.playTone(659, 880, 0.14, 'square', 0.12, 0.14);
+      }
+
+      coin() {
+        this.playTone(987, 987, 0.06, 'square', 0.1, 0);
+        this.playTone(1318, 1318, 0.14, 'square', 0.11, 0.06);
       }
 
       countdownBeep(finalGo = false) {
@@ -440,8 +660,7 @@
 
     const sfx = new RetroAudio();
 
-    // --- 2. VIRTUAL PIXEL CANVAS CONFIGURATION ---
-    // Fixed logical pixel resolution (16:9 arcade aspect ratio) for crisp pixel art
+    // --- 4. VIRTUAL PIXEL CANVAS CONFIGURATION ---
     const VW = 960;
     const VH = 540;
     const WALL_W = 28;
@@ -485,9 +704,7 @@
         if (screen.orientation && screen.orientation.lock) {
           await screen.orientation.lock('landscape').catch(() => {});
         }
-      } catch (err) {
-        // Fallback smoothly if browser blocks programmatic orientation lock
-      }
+      } catch (err) {}
       setTimeout(resizeCanvas, 150);
     }
 
@@ -506,7 +723,8 @@
       }
       resizeCanvas();
     }
-    // --- 3. GAME CONFIGURATION & PERSISTENT STATE ---
+
+    // --- 5. GAME CONFIGURATION & PERSISTENT STATE ---
     const PLAYER_DEFS = [
       {
         id: 0,
@@ -543,7 +761,7 @@
     ];
 
     const config = {
-      mode: '1p',          // '1p', '2p', '3p', '4p'
+      mode: '1p',          // '1p', 'arcade', '2p', '4p'
       botDiff: 'normal',   // 'easy', 'normal', 'hard'
       arena: 'steelyard',  // 'steelyard', 'bounce', 'ruins'
       duration: 45,        // seconds
@@ -554,7 +772,8 @@
 
     const sessionScores = [0, 0, 0, 0];
 
-    // --- 4. ARENA DEFINITIONS (EXACT STEEL YARD + 2 EXTRA ARENAS) ---
+    // --- 6. ARENA DEFINITIONS ---
+    const ARENA_ORDER = ['steelyard', 'bounce', 'ruins'];
     const ARENAS = {
       steelyard: {
         name: 'Steel Yard',
@@ -562,19 +781,12 @@
         farHillsColor: '#5c8d5a',
         nearTreesColor: '#3d6b3c',
         hasWrap: false,
-        // Exact replica of reference image layout
         platforms: [
-          // Top-left suspended girder
           { id: 'tl', x: 96, y: 132, w: 152, h: 20, style: 'girder', chains: [172] },
-          // Top-center wide suspended girder
           { id: 'tc', x: 344, y: 186, w: 272, h: 20, style: 'girder', chains: [388, 572] },
-          // Top-right suspended girder
           { id: 'tr', x: 712, y: 132, w: 152, h: 20, style: 'girder', chains: [788] },
-          // Mid-left truss girder
           { id: 'ml', x: 128, y: 294, w: 224, h: 20, style: 'girder', pillars: [152, 306] },
-          // Mid-right truss girder
           { id: 'mr', x: 608, y: 294, w: 224, h: 20, style: 'girder', pillars: [632, 786] },
-          // Bottom-center low truss girder
           { id: 'bc', x: 344, y: 398, w: 272, h: 20, style: 'girder', pillars: [376, 562] }
         ],
         springs: [],
@@ -585,7 +797,7 @@
         skyColor: '#9ec4b8',
         farHillsColor: '#4e7c73',
         nearTreesColor: '#335952',
-        hasWrap: true, // Left/right wall wrap portals!
+        hasWrap: true,
         platforms: [
           { id: 'tl', x: 68, y: 145, w: 180, h: 20, style: 'girder', chains: [110, 206] },
           { id: 'tc', x: 370, y: 120, w: 220, h: 20, style: 'girder', chains: [480] },
@@ -621,7 +833,7 @@
       }
     };
 
-    // --- 5. PHYSICS & GAMEPLAY CONSTANTS ---
+    // --- 7. PHYSICS & GAMEPLAY CONSTANTS ---
     const GRAVITY = 1950;
     const MAX_FALL_SPEED = 920;
     const MOVE_ACCEL = 3200;
@@ -629,9 +841,9 @@
     const BASE_MAX_SPEED = 325;
     const JUMP_VELOCITY = -675;
     const DOUBLE_JUMP_VELOCITY = -605;
-    const TAG_FREEZE_DURATION = 2.5; // Fair handover freeze so newly tagged player can't insta-tag back
+    const TAG_FREEZE_DURATION = 2.5;
 
-    // --- 6. RUNTIME GAME STATE ---
+    // --- 8. RUNTIME GAME STATE ---
     let gameState = 'MENU'; // 'MENU', 'COUNTDOWN', 'PLAYING', 'ROUND_OVER'
     let countdownTimer = 3.0;
     let lastCountdownInt = 4;
@@ -641,13 +853,19 @@
     let screenShake = 0;
     let globalTime = 0;
 
+    // Arcade & Coins state
+    let currentWave = 1;
+    let arcadeCoinsEarned = 0;
+    let arcadeReviveUsed = false;
+    let lastRoundCoins = 0;
+    let coinsDoubledThisRound = false;
+
     let players = [];
     let particles = [];
     let floatingTexts = [];
     let powerupOrbs = [];
     let powerupSpawnTimer = 6;
 
-    // Input Tracking
     const keysDown = {};
     const keysJustPressed = {};
     const touchState = { left: false, right: false, up: false, down: false };
@@ -666,15 +884,17 @@
       keysDown[e.code] = false;
     });
 
-    // --- 7. PLAYER & SMART BOT AI CLASS ---
+    // --- 9. PLAYER & SMART BOT AI CLASS (ORIGINAL HARD AI PRESERVED) ---
     class Player {
-      constructor(def, x, y, isBot = false) {
+      constructor(def, x, y, isBot = false, customSkin = null) {
         this.id = def.id;
         this.name = isBot ? `${def.name} (BOT)` : def.name;
         this.shortName = def.name;
-        this.color = def.color;
-        this.darkColor = def.darkColor;
-        this.lightColor = def.lightColor;
+        this.color = customSkin ? customSkin.color : def.color;
+        this.darkColor = customSkin ? customSkin.darkColor : def.darkColor;
+        this.lightColor = customSkin ? customSkin.lightColor : def.lightColor;
+        this.hat = customSkin ? customSkin.hat : 'none';
+        this.isCosmic = customSkin ? customSkin.id === 'cosmic' : false;
         this.keys = def.keys;
         this.isBot = isBot;
 
@@ -688,23 +908,19 @@
         this.onGround = false;
         this.jumpsRemaining = 2;
         this.dropThroughTimer = 0;
-        this.facing = 1; // 1 right, -1 left
+        this.facing = 1;
 
-        // Tag state
         this.isIt = false;
-        this.freezeTimer = 0; // Cannot move or tag during handover freeze
-        this.shieldTimer = 0; // Brief spawn/handover visual bubble
+        this.freezeTimer = 0;
+        this.shieldTimer = 0;
 
-        // Power-up timers
         this.speedBoostTimer = 0;
         this.jumpBoostTimer = 0;
 
-        // Visual squash & stretch
         this.scaleX = 1;
         this.scaleY = 1;
         this.runCycle = 0;
 
-        // AI Bot state
         this.aiThinkTimer = 0;
         this.aiMoveDir = 0;
         this.aiWantJump = false;
@@ -726,7 +942,6 @@
           };
         }
 
-        // P1 also accepts on-screen touch buttons
         if (this.id === 0) {
           return {
             left: !!keysDown[this.keys.left] || touchState.left,
@@ -749,12 +964,11 @@
         this.aiWantDrop = false;
         this.aiThinkTimer -= dt;
 
-        // Reaction speed scales with bot difficulty
-        const reactionInterval = config.botDiff === 'hard' ? 0.06 : (config.botDiff === 'normal' ? 0.13 : 0.24);
+        const effectiveDiff = (config.mode === 'arcade' && currentWave >= 3) ? 'hard' : config.botDiff;
+        const reactionInterval = effectiveDiff === 'hard' ? 0.06 : (effectiveDiff === 'normal' ? 0.13 : 0.24);
         if (this.aiThinkTimer > 0) return;
         this.aiThinkTimer = reactionInterval;
 
-        // Detect if stuck against a wall or under a platform
         if (Math.abs(this.x - this.aiLastX) < 3 && Math.abs(this.vx) > 20) {
           this.aiStuckTimer += reactionInterval;
         } else {
@@ -762,7 +976,6 @@
         }
         this.aiLastX = this.x;
 
-        // Find the tagger and nearest non-tagger
         const tagger = players.find(p => p.isIt && p.id !== this.id);
         let nearestPrey = null;
         let minPreyDist = Infinity;
@@ -776,9 +989,8 @@
           }
         }
 
-        // Check if a power-up orb is close and convenient
         let targetOrb = null;
-        if (config.powerups && powerupOrbs.length > 0 && config.botDiff !== 'easy') {
+        if (config.powerups && powerupOrbs.length > 0 && effectiveDiff !== 'easy') {
           for (const orb of powerupOrbs) {
             const d = Math.hypot(orb.x - this.centerX, orb.y - this.centerY);
             if (d < 220) {
@@ -789,7 +1001,6 @@
         }
 
         if (this.isIt && nearestPrey) {
-          // --- CHASE MODE ---
           let goalX = nearestPrey.centerX;
           let goalY = nearestPrey.centerY;
 
@@ -798,15 +1009,13 @@
             goalY = targetOrb.y;
           }
 
-          // Predict prey horizontal movement slightly on Hard
-          if (config.botDiff === 'hard') {
+          if (effectiveDiff === 'hard') {
             goalX += nearestPrey.vx * 0.18;
           }
 
           const dx = goalX - this.centerX;
           const dy = goalY - this.centerY;
 
-          // If prey is significantly higher, find a stepping-stone platform to climb up
           if (dy < -55) {
             const stepPlat = this.findClimbingPlatform(arena, goalX, goalY);
             if (stepPlat) {
@@ -823,27 +1032,22 @@
 
           this.aiMoveDir = dx > 10 ? 1 : (dx < -10 ? -1 : 0);
 
-          // Jump up if target is higher or obstacle ahead
           if (dy < -36 && (this.onGround || (this.vy > 60 && this.jumpsRemaining > 0))) {
             this.aiWantJump = true;
           }
-          // Drop through one-way platform if prey is below
           if (dy > 55 && this.onGround && this.y + this.h < FLOOR_Y - 10) {
             this.aiWantDrop = true;
           }
-          // Unstick jump
           if (this.aiStuckTimer > 0.25 && this.onGround) {
             this.aiWantJump = true;
             this.aiStuckTimer = 0;
           }
 
         } else if (tagger) {
-          // --- EVADE / FLEE MODE ---
           const dx = this.centerX - tagger.centerX;
           const dy = this.centerY - tagger.centerY;
           const dist = Math.hypot(dx, dy);
 
-          // If tagger is frozen, relax and grab powerups or reposition to center
           if (tagger.freezeTimer > 0.4) {
             if (targetOrb) {
               this.aiMoveDir = targetOrb.x > this.centerX ? 1 : -1;
@@ -855,24 +1059,20 @@
             return;
           }
 
-          // Run away horizontally from tagger, but avoid getting cornered against walls!
           let fleeDir = dx >= 0 ? 1 : -1;
           const nearLeftWall = this.x < WALL_W + 95;
           const nearRightWall = this.x + this.w > VW - WALL_W - 95;
 
           if (nearLeftWall && fleeDir < 0) {
-            // Cornered on left! Jump over tagger toward center
             fleeDir = 1;
             if (this.onGround || this.jumpsRemaining > 0) this.aiWantJump = true;
           } else if (nearRightWall && fleeDir > 0) {
-            // Cornered on right! Jump over tagger toward center
             fleeDir = -1;
             if (this.onGround || this.jumpsRemaining > 0) this.aiWantJump = true;
           }
 
           this.aiMoveDir = fleeDir;
 
-          // If tagger is close on the same level, jump up to an overhead platform!
           if (dist < 190 && Math.abs(dy) < 65) {
             if (this.onGround) {
               this.aiWantJump = true;
@@ -881,13 +1081,11 @@
             }
           }
 
-          // If tagger jumps up onto our platform from below, drop down!
           if (dist < 150 && dy < -20 && this.onGround && this.y + this.h < FLOOR_Y - 10) {
             this.aiWantDrop = true;
           }
 
-          // Easy bot occasionally hesitates
-          if (config.botDiff === 'easy' && Math.random() < 0.18) {
+          if (effectiveDiff === 'easy' && Math.random() < 0.18) {
             this.aiMoveDir = 0;
           }
         }
@@ -897,7 +1095,6 @@
         let best = null;
         let bestScore = Infinity;
         for (const p of arena.platforms) {
-          // Platform must be above current feet and reachable
           if (p.y < this.y + this.h - 15 && p.y >= targetY - 60 && (this.y + this.h - p.y) < 165) {
             const pCenter = p.x + p.w / 2;
             const score = Math.abs(pCenter - this.centerX) * 0.7 + Math.abs(pCenter - targetX) * 0.5;
@@ -911,7 +1108,6 @@
       }
 
       update(dt, arena) {
-        // Recover squash & stretch smoothly
         this.scaleX += (1 - this.scaleX) * Math.min(1, dt * 16);
         this.scaleY += (1 - this.scaleY) * Math.min(1, dt * 16);
 
@@ -920,7 +1116,6 @@
         if (this.jumpBoostTimer > 0) this.jumpBoostTimer -= dt;
         if (this.shieldTimer > 0) this.shieldTimer -= dt;
 
-        // Handle Tag Handover Freeze (cannot move or re-tag for 2.5s)
         if (this.freezeTimer > 0) {
           this.freezeTimer -= dt;
           this.vx *= 0.85;
@@ -938,12 +1133,13 @@
           ? this.getInput()
           : { left: false, right: false, upPressed: false, downPressed: false };
 
-        // Calculate speed multipliers
         let maxSpeed = BASE_MAX_SPEED;
+        if (this.isBot && config.mode === 'arcade') {
+          maxSpeed *= (1 + Math.min(0.18, (currentWave - 1) * 0.03));
+        }
         if (this.isIt && config.taggerBoost) maxSpeed *= 1.08;
         if (this.speedBoostTimer > 0) maxSpeed *= 1.28;
 
-        // Horizontal movement
         if (input.left && !input.right) {
           this.vx -= MOVE_ACCEL * dt;
           if (this.vx < -maxSpeed) this.vx = -maxSpeed;
@@ -953,7 +1149,6 @@
           if (this.vx > maxSpeed) this.vx = maxSpeed;
           this.facing = 1;
         } else {
-          // Ground/Air friction
           if (Math.abs(this.vx) <= MOVE_FRICTION * dt) {
             this.vx = 0;
           } else {
@@ -961,7 +1156,6 @@
           }
         }
 
-        // Drop down through one-way platforms
         if (input.downPressed && this.onGround && (this.y + this.h) < FLOOR_Y - 4) {
           this.dropThroughTimer = 0.22;
           this.onGround = false;
@@ -970,7 +1164,6 @@
           spawnDust(this.centerX, this.y + this.h, 4, '#ffffff');
         }
 
-        // Jump & Double Jump
         if (input.upPressed) {
           const jumpMult = this.jumpBoostTimer > 0 ? 1.22 : 1.0;
           if (this.onGround) {
@@ -991,13 +1184,11 @@
           }
         }
 
-        // Gravity
         this.vy += GRAVITY * dt;
         if (this.vy > MAX_FALL_SPEED) this.vy = MAX_FALL_SPEED;
 
         this.moveAndCollide(dt, arena);
 
-        // Run bob animation
         if (this.onGround && Math.abs(this.vx) > 25) {
           this.runCycle += dt * 16;
         } else {
@@ -1008,10 +1199,8 @@
       moveAndCollide(dt, arena) {
         const prevBottom = this.y + this.h;
 
-        // Horizontal step
         this.x += this.vx * dt;
 
-        // Left / Right Boundaries (or Wrap Portals in Bounce Factory)
         if (arena.hasWrap) {
           if (this.centerX < WALL_W) {
             this.x = VW - WALL_W - this.w / 2 - 4;
@@ -1032,18 +1221,15 @@
           }
         }
 
-        // Vertical step
         this.y += this.vy * dt;
         const wasOnGround = this.onGround;
         this.onGround = false;
 
-        // Ceiling clamp
         if (this.y < 8) {
           this.y = 8;
           if (this.vy < 0) this.vy = 0;
         }
 
-        // Ground collision
         if (this.y + this.h >= FLOOR_Y) {
           this.y = FLOOR_Y - this.h;
           if (!wasOnGround && this.vy > 180) {
@@ -1056,7 +1242,6 @@
           this.jumpsRemaining = config.doubleJump ? 2 : 1;
         }
 
-        // One-way Platform collision (only when falling downward and not dropping through)
         if (this.vy >= 0 && this.dropThroughTimer <= 0) {
           const currBottom = this.y + this.h;
           for (const plat of arena.platforms) {
@@ -1076,7 +1261,6 @@
           }
         }
 
-        // Spring Bounce Pads (Bounce Factory arena)
         for (const sp of arena.springs) {
           if (
             this.x + this.w > sp.x &&
@@ -1113,14 +1297,13 @@
         // Outer black pixel border
         ctx.fillStyle = '#0b0e0d';
         ctx.fillRect(-hw - 2, -h - 2, this.w + 4, h + 4);
-        // Carve 2px corners for cute rounded pixel square look
         ctx.clearRect(-hw - 2, -h - 2, 2, 2);
         ctx.clearRect(hw, -h - 2, 2, 2);
         ctx.clearRect(-hw - 2, 0, 2, 2);
         ctx.clearRect(hw, 0, 2, 2);
 
-        // Main character body fill
-        ctx.fillStyle = this.color;
+        // Main character body fill (supports Cosmic rainbow skin)
+        ctx.fillStyle = this.isCosmic ? `hsl(${(globalTime * 110) % 360}, 85%, 56%)` : this.color;
         ctx.fillRect(-hw, -h, this.w, h);
 
         // Top highlight strip
@@ -1131,20 +1314,56 @@
         ctx.fillStyle = this.darkColor;
         ctx.fillRect(-hw + 2, -4, this.w - 4, 4);
 
-        // Expressive Pixel Eyes (shift slightly toward facing direction)
+        // Equipped Skin Pixel Accessories
+        if (this.hat === 'crown') {
+          ctx.fillStyle = '#0b0e0d';
+          ctx.fillRect(-10, -h - 9, 20, 8);
+          ctx.fillStyle = '#facc15';
+          ctx.fillRect(-8, -h - 7, 16, 6);
+          ctx.fillRect(-8, -h - 10, 3, 3);
+          ctx.fillRect(-1, -h - 11, 3, 4);
+          ctx.fillRect(5, -h - 10, 3, 3);
+        } else if (this.hat === 'bandana') {
+          ctx.fillStyle = '#ef4444';
+          ctx.fillRect(-hw - 1, -h + 4, this.w + 2, 5);
+        } else if (this.hat === 'horns') {
+          ctx.fillStyle = '#0b0e0d';
+          ctx.fillRect(-11, -h - 8, 6, 7);
+          ctx.fillRect(5, -h - 8, 6, 7);
+          ctx.fillStyle = '#f8fafc';
+          ctx.fillRect(-10, -h - 7, 4, 6);
+          ctx.fillRect(6, -h - 7, 4, 6);
+        } else if (this.hat === 'antenna') {
+          ctx.fillStyle = '#e2e8f0';
+          ctx.fillRect(-2, -h - 9, 4, 8);
+          ctx.fillStyle = '#ef4444';
+          ctx.fillRect(-3, -h - 12, 6, 4);
+        } else if (this.hat === 'halo') {
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.ellipse(0, -h - 7, 10, 3, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Expressive Pixel Eyes or Cyber Visor
         const eyeOffsetX = this.facing * 3;
-        ctx.fillStyle = '#0b0e0d';
-        // Left eye
-        ctx.fillRect(-7 + eyeOffsetX, -18, 4, 5);
-        // Right eye
-        ctx.fillRect(3 + eyeOffsetX, -18, 4, 5);
+        if (this.hat === 'visor') {
+          ctx.fillStyle = '#0b0e0d';
+          ctx.fillRect(-10 + eyeOffsetX, -20, 20, 8);
+          ctx.fillStyle = '#22d3ee';
+          ctx.fillRect(-8 + eyeOffsetX, -18, 16, 4);
+        } else {
+          ctx.fillStyle = '#0b0e0d';
+          ctx.fillRect(-7 + eyeOffsetX, -18, 4, 5);
+          ctx.fillRect(3 + eyeOffsetX, -18, 4, 5);
 
-        // Tiny white eye sparkle
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(-7 + eyeOffsetX, -18, 2, 2);
-        ctx.fillRect(3 + eyeOffsetX, -18, 2, 2);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(-7 + eyeOffsetX, -18, 2, 2);
+          ctx.fillRect(3 + eyeOffsetX, -18, 2, 2);
+        }
 
-        // Cute mouth (open 'o' when frozen or tagged, smile otherwise)
+        // Cute mouth
         ctx.fillStyle = '#0b0e0d';
         if (this.freezeTimer > 0) {
           ctx.fillRect(-3 + eyeOffsetX, -10, 6, 5);
@@ -1179,7 +1398,6 @@
 
         ctx.restore();
 
-        // Player Tag Label (P1, P2, BOT) above non-IT players for clarity in 3P/4P
         if (!this.isIt && players.length > 2) {
           ctx.font = 'bold 9px "Press Start 2P", monospace';
           ctx.textAlign = 'center';
@@ -1189,14 +1407,13 @@
           ctx.fillText(this.isBot ? 'BOT' : `P${this.id + 1}`, cx, this.y - 8);
         }
 
-        // BOLD PIXEL RED DOWNWARD ARROW ABOVE TAGGER ("IT")
         if (this.isIt) {
-          drawTaggerArrow(ctx, cx, Math.round(this.y - 12));
+          drawTaggerArrow(ctx, cx, Math.round(this.y - 14));
         }
       }
     }
 
-    // --- 8. PIXEL-ART RENDERING HELPERS ---
+    // --- 10. PIXEL-ART RENDERING HELPERS ---
     function drawTaggerArrow(ctx, cx, bottomTipY) {
       const bob = Math.round(Math.sin(globalTime * 8) * 4);
       const y = bottomTipY + bob;
@@ -1204,18 +1421,13 @@
       ctx.save();
       ctx.translate(cx, y);
 
-      // Pixel-art downward arrow with crisp 2px black outline
-      // Shaft: width 8, height 10; Head: width 18, height 9
       ctx.fillStyle = '#0b0e0d';
-      // Shaft outline
       ctx.fillRect(-6, -21, 12, 12);
-      // Arrowhead stepped pixel outline
       ctx.fillRect(-11, -11, 22, 4);
       ctx.fillRect(-9, -7, 18, 3);
       ctx.fillRect(-6, -4, 12, 3);
       ctx.fillRect(-3, -1, 6, 3);
 
-      // Inner bright red fill
       ctx.fillStyle = '#f02828';
       ctx.fillRect(-4, -19, 8, 10);
       ctx.fillRect(-9, -9, 18, 2);
@@ -1223,7 +1435,6 @@
       ctx.fillRect(-4, -5, 8, 2);
       ctx.fillRect(-2, -3, 4, 2);
 
-      // Subtle top highlight
       ctx.fillStyle = '#ff7b7b';
       ctx.fillRect(-4, -19, 8, 2);
 
@@ -1233,7 +1444,6 @@
     function drawSteelGirder(ctx, plat) {
       const { x, y, w, h, style } = plat;
       if (style === 'stone') {
-        // Sky Ruins carved stone platform
         ctx.fillStyle = '#141715';
         ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
         ctx.fillStyle = '#8b968a';
@@ -1242,7 +1452,6 @@
         ctx.fillRect(x, y, w, 4);
         ctx.fillStyle = '#5e695d';
         ctx.fillRect(x, y + h - 4, w, 4);
-        // Stone block seams
         ctx.fillStyle = '#3c423b';
         for (let sx = x + 32; sx < x + w - 10; sx += 36) {
           ctx.fillRect(sx, y, 2, h);
@@ -1250,40 +1459,33 @@
         return;
       }
 
-      // Classic Orange Riveted Steel I-Beam Girder (Matches screenshot)
       ctx.fillStyle = '#0b0e0d';
       ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
 
-      // Top & Bottom Flanges
       ctx.fillStyle = '#f07828';
       ctx.fillRect(x, y, w, 5);
       ctx.fillRect(x, y + h - 5, w, 5);
 
-      // Top highlight & bottom shadow on flanges
       ctx.fillStyle = '#ffa654';
       ctx.fillRect(x, y, w, 2);
       ctx.fillStyle = '#b84914';
       ctx.fillRect(x, y + h - 2, w, 2);
 
-      // Recessed Inner Web
       ctx.fillStyle = '#d9601c';
       ctx.fillRect(x + 2, y + 5, w - 4, h - 10);
       ctx.fillStyle = '#9c3c0e';
       ctx.fillRect(x + 2, y + 5, w - 4, 2);
 
-      // Vertical Steel Ribs & Rivets
       for (let rx = x + 16; rx < x + w - 12; rx += 32) {
         ctx.fillStyle = '#9c3c0e';
         ctx.fillRect(rx, y + 5, 2, h - 10);
         ctx.fillStyle = '#ffa654';
         ctx.fillRect(rx + 2, y + 5, 2, h - 10);
-        // Top & bottom rivets
         ctx.fillStyle = '#592006';
         ctx.fillRect(rx - 4, y + 2, 2, 2);
         ctx.fillRect(rx + 6, y + h - 4, 2, 2);
       }
 
-      // Metallic grey wear patch detail (just like the reference screenshot)
       if (w >= 200) {
         const patchX = x + Math.floor(w * 0.65);
         ctx.fillStyle = '#73828c';
@@ -1297,13 +1499,10 @@
       const linkH = 12;
       for (let cy = 0; cy < targetY; cy += linkH) {
         const drawH = Math.min(linkH, targetY - cy);
-        // Dark border
         ctx.fillStyle = '#0b0e0d';
         ctx.fillRect(chainX - 6, cy, 12, drawH);
-        // Outer steel link
         ctx.fillStyle = '#53606b';
         ctx.fillRect(chainX - 4, cy + 1, 8, drawH - 2);
-        // Highlight & inner hole
         ctx.fillStyle = '#8799a8';
         ctx.fillRect(chainX - 4, cy + 1, 3, drawH - 2);
         ctx.fillStyle = '#1b2024';
@@ -1315,7 +1514,6 @@
       const pw = 18;
       const x = pillarX - pw / 2;
 
-      // Left and right vertical steel columns
       ctx.fillStyle = '#0b0e0d';
       ctx.fillRect(x - 2, topY, 6, bottomY - topY);
       ctx.fillRect(x + pw - 4, topY, 6, bottomY - topY);
@@ -1324,7 +1522,6 @@
       ctx.fillRect(x, topY, 3, bottomY - topY);
       ctx.fillRect(x + pw - 3, topY, 3, bottomY - topY);
 
-      // Cross-bracing X segments
       const segH = 22;
       ctx.strokeStyle = '#38414a';
       ctx.lineWidth = 2.5;
@@ -1338,7 +1535,6 @@
         ctx.stroke();
       }
 
-      // Base anchor plate on grass
       ctx.fillStyle = '#0b0e0d';
       ctx.fillRect(x - 4, bottomY - 5, pw + 8, 5);
       ctx.fillStyle = '#63717d';
@@ -1346,11 +1542,9 @@
     }
 
     function drawEnvironment(ctx, arena) {
-      // 1. Sage-green sky fill
       ctx.fillStyle = arena.skyColor;
       ctx.fillRect(0, 0, VW, VH);
 
-      // 2. Far rolling forest silhouette
       ctx.fillStyle = arena.farHillsColor;
       ctx.beginPath();
       ctx.moveTo(0, FLOOR_Y);
@@ -1362,7 +1556,6 @@
       ctx.closePath();
       ctx.fill();
 
-      // 3. Near pixel-art pine/bush tree horizon
       ctx.fillStyle = arena.nearTreesColor;
       ctx.beginPath();
       ctx.moveTo(0, FLOOR_Y);
@@ -1374,7 +1567,6 @@
       ctx.closePath();
       ctx.fill();
 
-      // 4. Support structures (Ceiling chains & steel truss pillars behind platforms)
       for (const plat of arena.platforms) {
         if (plat.chains) {
           for (const cx of plat.chains) {
@@ -1388,12 +1580,10 @@
         }
       }
 
-      // 5. Platforms
       for (const plat of arena.platforms) {
         drawSteelGirder(ctx, plat);
       }
 
-      // 6. Spring Bounce Pads (Bounce Factory)
       for (const sp of arena.springs) {
         if (sp.anim > 0) sp.anim = Math.max(0, sp.anim - 0.06);
         const lift = Math.round(sp.anim * 8);
@@ -1405,7 +1595,6 @@
         ctx.fillRect(sp.x + 8, sp.y + 7 - lift, sp.w - 16, sp.h - 7 + lift);
       }
 
-      // 7. Wrap Portals indicator on walls (Bounce Factory)
       if (arena.hasWrap) {
         const pulse = Math.sin(globalTime * 6) * 0.25 + 0.65;
         ctx.fillStyle = `rgba(56, 189, 248, ${pulse})`;
@@ -1413,7 +1602,6 @@
         ctx.fillRect(VW - WALL_W, 60, 4, FLOOR_Y - 80);
       }
 
-      // 8. Grass Strip & Tiny Foliage Tufts along Floor
       ctx.fillStyle = '#0b0e0d';
       ctx.fillRect(WALL_W, FLOOR_Y - 2, VW - WALL_W * 2, 10);
       ctx.fillStyle = '#48b538';
@@ -1421,7 +1609,6 @@
       ctx.fillStyle = '#72d64b';
       ctx.fillRect(WALL_W, FLOOR_Y, VW - WALL_W * 2, 3);
 
-      // Cute grass blades & tiny flowers along the floor
       for (let gx = WALL_W + 22; gx < VW - WALL_W - 20; gx += 46) {
         ctx.fillStyle = '#369428';
         ctx.fillRect(gx, FLOOR_Y - 6, 2, 6);
@@ -1433,32 +1620,26 @@
         }
       }
 
-      // Cute Red-and-White Spotted Pixel Mushroom in Bottom Center (Reference detail)
       if (arena.decorMushroom) {
         const mx = arena.decorMushroom.x;
         const my = arena.decorMushroom.y;
-        // Stem
         ctx.fillStyle = '#0b0e0d';
         ctx.fillRect(mx - 5, my - 10, 10, 10);
         ctx.fillStyle = '#f5ebd6';
         ctx.fillRect(mx - 3, my - 9, 6, 9);
-        // Cap
         ctx.fillStyle = '#0b0e0d';
         ctx.fillRect(mx - 9, my - 17, 18, 9);
         ctx.fillStyle = '#e62e2e';
         ctx.fillRect(mx - 7, my - 15, 14, 6);
-        // White dots
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(mx - 5, my - 14, 3, 3);
         ctx.fillRect(mx + 2, my - 13, 3, 3);
       }
 
-      // 9. Speckled Brown Dirt Borders (Left Wall, Right Wall, Bottom Floor)
       drawDirtBlock(ctx, 0, 0, WALL_W, VH);
       drawDirtBlock(ctx, VW - WALL_W, 0, WALL_W, VH);
       drawDirtBlock(ctx, WALL_W, FLOOR_Y + 8, VW - WALL_W * 2, FLOOR_H - 8);
 
-      // Inner crisp dark border line around dirt walls
       ctx.fillStyle = '#0b0e0d';
       ctx.fillRect(WALL_W - 2, 0, 2, FLOOR_Y + 8);
       ctx.fillRect(VW - WALL_W, 0, 2, FLOOR_Y + 8);
@@ -1468,7 +1649,6 @@
       ctx.fillStyle = '#996033';
       ctx.fillRect(x, y, w, h);
 
-      // Deterministic pixel speckles for authentic tile texture
       const tileSize = 14;
       for (let ty = y; ty < y + h; ty += tileSize) {
         for (let tx = x; tx < x + w; tx += tileSize) {
@@ -1481,7 +1661,7 @@
       }
     }
 
-    // --- 9. PARTICLES & POWER-UP ORBS ---
+    // --- 11. PARTICLES & POWER-UP / COIN ORBS ---
     function spawnDust(x, y, count, color) {
       for (let i = 0; i < count; i++) {
         particles.push({
@@ -1504,7 +1684,8 @@
     function spawnPowerupOrb(arena) {
       if (powerupOrbs.length >= 2) return;
       const plat = arena.platforms[Math.floor(Math.random() * arena.platforms.length)];
-      const type = Math.random() < 0.55 ? 'speed' : 'jump';
+      const roll = Math.random();
+      const type = roll < 0.35 ? 'coin' : (roll < 0.68 ? 'speed' : 'jump');
       powerupOrbs.push({
         x: plat.x + plat.w / 2 + (Math.random() - 0.5) * (plat.w * 0.5),
         y: plat.y - 18,
@@ -1513,15 +1694,31 @@
       });
     }
 
-    // --- 10. MATCH MANAGEMENT & COLLISIONS ---
-    function initMatch() {
+    // --- 12. MATCH & ARCADE WAVE MANAGEMENT ---
+    function startFreshSession() {
+      currentWave = 1;
+      arcadeCoinsEarned = 0;
+      arcadeReviveUsed = false;
+      coinsDoubledThisRound = false;
+      initMatch(false);
+    }
+
+    function initMatch(isWaveAdvance = false) {
+      if (config.mode === 'arcade') {
+        const arenaIdx = Math.floor((currentWave - 1) / 2) % ARENA_ORDER.length;
+        config.arena = ARENA_ORDER[arenaIdx];
+      }
+
       const arena = ARENAS[config.arena];
       particles = [];
       floatingTexts = [];
       powerupOrbs = [];
       powerupSpawnTimer = 5;
 
-      const count = config.mode === '1p' ? 2 : parseInt(config.mode[0], 10);
+      const count = config.mode === 'arcade'
+        ? (currentWave >= 4 ? 3 : 2)
+        : (config.mode === '1p' ? 2 : parseInt(config.mode[0], 10));
+
       const spawns = [
         { x: 64, y: FLOOR_Y - 28 },
         { x: VW - 92, y: FLOOR_Y - 28 },
@@ -1529,27 +1726,35 @@
         { x: VW - 238, y: 260 }
       ];
 
+      const p1Skin = getEquippedSkin();
       players = [];
       for (let i = 0; i < count; i++) {
-        const isBot = (config.mode === '1p' && i === 1);
-        const p = new Player(PLAYER_DEFS[i], spawns[i].x, spawns[i].y, isBot);
+        const isBot = (config.mode === '1p' || config.mode === 'arcade') && i >= 1;
+        const p = new Player(
+          PLAYER_DEFS[i],
+          spawns[i].x,
+          spawns[i].y,
+          isBot,
+          i === 0 ? p1Skin : null
+        );
         players.push(p);
       }
 
-      // Randomly assign who starts as IT (Red Arrow)
-      const initialIt = Math.floor(Math.random() * players.length);
+      // In Arcade mode, Bot starts as IT so player starts by dodging & outsmarting
+      const initialIt = config.mode === 'arcade' ? 1 : Math.floor(Math.random() * players.length);
       players[initialIt].isIt = true;
-      players[initialIt].freezeTimer = 1.2; // Brief headstart on round start
+      players[initialIt].freezeTimer = 1.2;
 
-      roundTimeLeft = config.duration;
+      roundTimeLeft = config.mode === 'arcade' ? 30 : config.duration;
       lastUrgentSecond = 11;
-      countdownTimer = 2.6;
+      countdownTimer = isWaveAdvance ? 1.4 : 2.6;
       lastCountdownInt = 4;
       gameState = 'COUNTDOWN';
 
       updateHudScoreboard();
       document.getElementById('menuOverlay').classList.add('hidden');
       document.getElementById('roundOverOverlay').classList.add('hidden');
+      document.getElementById('skinLockerOverlay').classList.add('hidden');
     }
 
     function checkTagCollisions() {
@@ -1559,7 +1764,6 @@
       for (const target of players) {
         if (target.id === tagger.id) continue;
 
-        // AABB overlap with generous 2px arcade forgiveness
         const overlap =
           tagger.x < target.x + target.w - 2 &&
           tagger.x + tagger.w > target.x + 2 &&
@@ -1567,14 +1771,12 @@
           tagger.y + tagger.h > target.y + 2;
 
         if (overlap) {
-          // Transfer IT status!
           tagger.isIt = false;
           target.isIt = true;
           target.freezeTimer = TAG_FREEZE_DURATION;
           target.vx = 0;
           target.vy = 0;
 
-          // Hit-stop, screen shake & particle burst
           hitStopTimer = 0.065;
           screenShake = 8;
           sfx.tag();
@@ -1592,15 +1794,26 @@
         const orb = powerupOrbs[i];
         for (const p of players) {
           if (Math.hypot(p.centerX - orb.x, p.centerY - orb.y) < 26) {
-            if (orb.type === 'speed') {
+            if (orb.type === 'coin') {
+              if (p.id === 0) {
+                playerSave.coins += 15;
+                arcadeCoinsEarned += 15;
+                saveProgress();
+                sfx.coin();
+                spawnFloatingText(orb.x, orb.y - 12, '+15 COINS', '#fde047');
+              } else {
+                sfx.powerup();
+              }
+            } else if (orb.type === 'speed') {
               p.speedBoostTimer = 6.0;
+              sfx.powerup();
               spawnFloatingText(orb.x, orb.y - 12, 'SPEED UP!', '#38bdf8');
             } else {
               p.jumpBoostTimer = 6.0;
+              sfx.powerup();
               spawnFloatingText(orb.x, orb.y - 12, 'SUPER JUMP!', '#c084fc');
             }
-            sfx.powerup();
-            spawnDust(orb.x, orb.y, 12, orb.type === 'speed' ? '#38bdf8' : '#c084fc');
+            spawnDust(orb.x, orb.y, 12, orb.type === 'coin' ? '#facc15' : (orb.type === 'speed' ? '#38bdf8' : '#c084fc'));
             powerupOrbs.splice(i, 1);
             break;
           }
@@ -1609,32 +1822,78 @@
     }
 
     function finishRound() {
+      const p1 = players[0];
+
+      // Arcade Survival Mode: Advance to next harder wave if P1 survived!
+      if (config.mode === 'arcade' && p1 && !p1.isIt) {
+        const waveBonus = 40 + currentWave * 10;
+        playerSave.coins += waveBonus;
+        arcadeCoinsEarned += waveBonus;
+        currentWave += 1;
+        if (currentWave > playerSave.bestWave) {
+          playerSave.bestWave = currentWave;
+        }
+        saveProgress();
+        sfx.coin();
+        PortalSDK.happytime();
+        initMatch(true);
+        spawnFloatingText(VW / 2, VH / 2 - 42, `WAVE ${currentWave}! +${waveBonus} COINS`, '#4ade80');
+        return;
+      }
+
       gameState = 'ROUND_OVER';
+      PortalSDK.gameplayStop();
       sfx.roundEnd();
+      totalRoundsFinished += 1;
 
       const loser = players.find(p => p.isIt);
       const winners = players.filter(p => !p.isIt);
 
-      for (const w of winners) {
-        sessionScores[w.id] += 1;
+      if (config.mode !== 'arcade') {
+        for (const w of winners) {
+          sessionScores[w.id] += 1;
+        }
       }
 
       updateHudScoreboard();
 
       const titleEl = document.getElementById('roundResultTitle');
       const subEl = document.getElementById('roundResultSubtitle');
+      const coinsEl = document.getElementById('roundCoinsEarned');
 
-      if (winners.length === 1) {
-        titleEl.innerText = `${winners[0].name} WINS!`;
-        titleEl.style.color = winners[0].lightColor;
-      } else {
-        titleEl.innerText = `${loser.shortName} WAS CAUGHT!`;
+      let earnedThisMatch = 0;
+      if (config.mode === 'arcade') {
+        earnedThisMatch = arcadeCoinsEarned;
+        titleEl.innerText = `REACHED WAVE ${currentWave}!`;
         titleEl.style.color = '#fbbf24';
+        subEl.innerText = `Caught on Wave ${currentWave}! Best Record: Wave ${playerSave.bestWave}`;
+      } else {
+        const p1Survived = p1 && !p1.isIt;
+        earnedThisMatch = p1Survived ? 50 : 15;
+        playerSave.coins += earnedThisMatch;
+        saveProgress();
+
+        if (winners.length === 1) {
+          titleEl.innerText = `${winners[0].name} WINS!`;
+          titleEl.style.color = winners[0].lightColor;
+        } else {
+          titleEl.innerText = `${loser.shortName} WAS CAUGHT!`;
+          titleEl.style.color = '#fbbf24';
+        }
+        subEl.innerText = `${loser.name} was holding the Red Arrow when the clock hit 00:00! (+1 pt to survivors)`;
       }
 
-      subEl.innerText = `${loser.name} was holding the Red Arrow when the clock hit 00:00! (+1 pt to survivors)`;
+      lastRoundCoins = Math.max(25, earnedThisMatch);
+      coinsDoubledThisRound = false;
+      coinsEl.innerText = `🪙 +${earnedThisMatch} Coins Earned (Total: ${playerSave.coins})`;
 
-      // Populate modal scoreboard
+      const reviveBtn = document.getElementById('btnReviveWaveAd');
+      reviveBtn.classList.toggle('hidden', !(config.mode === 'arcade' && !arcadeReviveUsed));
+
+      const doubleBtn = document.getElementById('btnDoubleCoinsAd');
+      doubleBtn.classList.remove('hidden');
+      doubleBtn.innerText = `🎬 +${lastRoundCoins} Bonus 🪙`;
+
       const listEl = document.getElementById('roundScoreList');
       listEl.innerHTML = '';
       for (const p of players) {
@@ -1649,17 +1908,29 @@
               ? '<span class="text-[10px] bg-emerald-500/20 text-emerald-400 px-1.5 py-0.5 rounded font-bold">+1 WIN</span>'
               : '<span class="text-[10px] bg-rose-500/20 text-rose-400 px-1.5 py-0.5 rounded font-bold">IT (LOST)</span>'}
           </div>
-          <div class="pixel-font text-xs text-amber-400">${sessionScores[p.id]} PTS</div>
+          <div class="pixel-font text-xs text-amber-400">${config.mode === 'arcade' ? 'WAVE ' + currentWave : sessionScores[p.id] + ' PTS'}</div>
         `;
         listEl.appendChild(row);
       }
 
-      document.getElementById('roundOverOverlay').classList.remove('hidden');
+      const showOver = () => document.getElementById('roundOverOverlay').classList.remove('hidden');
+      if (totalRoundsFinished % 3 === 0) {
+        PortalSDK.requestMidgameAd(showOver);
+      } else {
+        showOver();
+      }
     }
 
     function updateHudScoreboard() {
       const hud = document.getElementById('hudScoreboard');
       hud.innerHTML = '';
+      if (config.mode === 'arcade') {
+        const pill = document.createElement('div');
+        pill.className = 'flex items-center gap-1.5 bg-purple-950/90 border-2 border-black px-2.5 py-1 rounded-lg text-amber-300 text-[11px] font-extrabold shadow';
+        pill.innerHTML = `<span>🏆 WAVE ${currentWave}</span>`;
+        hud.appendChild(pill);
+        return;
+      }
       for (const p of players) {
         const pill = document.createElement('div');
         pill.className = 'flex items-center gap-1.5 bg-slate-900/85 border-2 border-black px-2.5 py-1 rounded-lg text-white text-[11px] font-extrabold shadow';
@@ -1672,18 +1943,99 @@
       }
     }
 
-    // --- 11. MAIN GAME LOOP ---
+    function updateProgressionUI() {
+      document.getElementById('hudCoinCount').innerText = playerSave.coins;
+      document.getElementById('lockerCoinCount').innerText = playerSave.coins;
+      document.getElementById('bestWaveLabel').innerText = `Wave ${playerSave.bestWave}`;
+
+      const today = new Date().toDateString();
+      const dailyBtn = document.getElementById('btnDailyBonus');
+      if (playerSave.lastDailyDate === today) {
+        dailyBtn.innerText = '✅ Daily Claimed';
+        dailyBtn.classList.add('opacity-60');
+      } else {
+        dailyBtn.innerText = '🎁 Daily Gift (+75 🪙)';
+        dailyBtn.classList.remove('opacity-60');
+      }
+    }
+
+    function renderSkinLocker() {
+      const grid = document.getElementById('skinLockerGrid');
+      grid.innerHTML = '';
+
+      for (const skin of SKINS) {
+        const isUnlocked = playerSave.unlockedSkins.includes(skin.id);
+        const isEquipped = playerSave.equippedSkin === skin.id;
+
+        const card = document.createElement('button');
+        card.className = `pixel-btn p-2.5 rounded-xl text-center flex flex-col items-center justify-between cursor-pointer ${
+          isEquipped
+            ? 'bg-emerald-950/90 border-emerald-400'
+            : 'bg-slate-900/95 hover:bg-slate-800'
+        }`;
+
+        let badgeHtml = '';
+        if (isEquipped) {
+          badgeHtml = '<span class="text-[10px] font-extrabold text-emerald-400">✓ EQUIPPED</span>';
+        } else if (isUnlocked) {
+          badgeHtml = '<span class="text-[10px] font-bold text-sky-300">EQUIP</span>';
+        } else if (skin.adUnlock) {
+          badgeHtml = `<span class="text-[10px] font-extrabold text-amber-300">🎬 AD OR 🪙 ${skin.price}</span>`;
+        } else {
+          badgeHtml = `<span class="text-[10px] font-extrabold text-amber-400">🪙 ${skin.price}</span>`;
+        }
+
+        card.innerHTML = `
+          <div class="w-7 h-7 rounded-sm border-2 border-black mb-1.5" style="background:${skin.color}; box-shadow: inset 0 3px 0 ${skin.lightColor}, inset 0 -3px 0 ${skin.darkColor};"></div>
+          <div class="text-[11px] font-extrabold text-white mb-0.5">${skin.name}</div>
+          ${badgeHtml}
+        `;
+
+        card.addEventListener('click', () => {
+          sfx.init();
+          if (isUnlocked) {
+            playerSave.equippedSkin = skin.id;
+            saveProgress();
+            sfx.powerup();
+            renderSkinLocker();
+          } else if (playerSave.coins >= skin.price) {
+            playerSave.coins -= skin.price;
+            playerSave.unlockedSkins.push(skin.id);
+            playerSave.equippedSkin = skin.id;
+            saveProgress();
+            sfx.coin();
+            PortalSDK.happytime();
+            renderSkinLocker();
+          } else if (skin.adUnlock) {
+            PortalSDK.requestRewardedAd(() => {
+              playerSave.unlockedSkins.push(skin.id);
+              playerSave.equippedSkin = skin.id;
+              saveProgress();
+              sfx.coin();
+              PortalSDK.happytime();
+              renderSkinLocker();
+            });
+          } else {
+            sfx.tickUrgent();
+            alert(`Need ${skin.price - playerSave.coins} more coins! Win matches or watch a Rewarded Ad.`);
+          }
+        });
+
+        grid.appendChild(card);
+      }
+    }
+
+    // --- 13. MAIN GAME LOOP ---
     let lastTimestamp = performance.now();
 
     function gameLoop(now) {
       const rawDt = (now - lastTimestamp) / 1000;
       lastTimestamp = now;
-      const dt = Math.min(rawDt, 0.05); // Cap dt for tab-switch stability
+      const dt = Math.min(rawDt, 0.05);
       globalTime += dt;
 
       const arena = ARENAS[config.arena];
 
-      // Hit-stop freeze frame on tag impact
       if (hitStopTimer > 0) {
         hitStopTimer -= dt;
       } else {
@@ -1698,8 +2050,9 @@
           }
           if (countdownTimer <= 0) {
             gameState = 'PLAYING';
+            PortalSDK.gameplayStart();
             sfx.countdownBeep(true);
-            spawnFloatingText(VW / 2, VH / 2 - 30, 'RUN!', '#4ade80');
+            spawnFloatingText(VW / 2, VH / 2 - 30, config.mode === 'arcade' ? `WAVE ${currentWave}!` : 'RUN!', '#4ade80');
           }
         } else if (gameState === 'PLAYING') {
           roundTimeLeft -= dt;
@@ -1712,7 +2065,6 @@
             finishRound();
           }
 
-          // Power-up orb spawning
           if (config.powerups) {
             powerupSpawnTimer -= dt;
             if (powerupSpawnTimer <= 0) {
@@ -1728,10 +2080,9 @@
           checkTagCollisions();
           checkOrbPickups();
         } else if (gameState === 'MENU') {
-          // Live animated demo preview behind menu
           if (players.length === 0) {
             players = [
-              new Player(PLAYER_DEFS[0], 70, FLOOR_Y - 28, true),
+              new Player(PLAYER_DEFS[0], 70, FLOOR_Y - 28, true, getEquippedSkin()),
               new Player(PLAYER_DEFS[1], 140, FLOOR_Y - 28, true)
             ];
             players[0].isIt = true;
@@ -1742,7 +2093,6 @@
           }
         }
 
-        // Update particles
         for (let i = particles.length - 1; i >= 0; i--) {
           const pt = particles[i];
           pt.x += pt.vx * dt;
@@ -1752,7 +2102,6 @@
           if (pt.life <= 0) particles.splice(i, 1);
         }
 
-        // Update floating texts
         for (let i = floatingTexts.length - 1; i >= 0; i--) {
           const ft = floatingTexts[i];
           ft.y -= 36 * dt;
@@ -1773,7 +2122,7 @@
 
       drawEnvironment(ctx, arena);
 
-      // Draw Power-up Orbs
+      // Draw Power-up & Coin Orbs
       for (const orb of powerupOrbs) {
         const oy = orb.y + Math.sin(globalTime * 5 + orb.bobOffset) * 4;
         ctx.fillStyle = '#0b0e0d';
@@ -1781,22 +2130,27 @@
         ctx.arc(orb.x, oy, 11, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.fillStyle = orb.type === 'speed' ? '#38bdf8' : '#c084fc';
+        ctx.fillStyle = orb.type === 'coin' ? '#facc15' : (orb.type === 'speed' ? '#38bdf8' : '#c084fc');
         ctx.beginPath();
         ctx.arc(orb.x, oy, 8.5, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(orb.x - 3, oy - 3, 3, 3);
+        if (orb.type === 'coin') {
+          ctx.fillStyle = '#713f12';
+          ctx.font = '900 10px "Inter", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('$', orb.x, oy + 3.5);
+        } else {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(orb.x - 3, oy - 3, 3, 3);
+        }
       }
 
-      // Draw Players (draw IT player last so tagger is always clearly visible)
       const sortedPlayers = [...players].sort((a, b) => (a.isIt === b.isIt ? 0 : a.isIt ? 1 : -1));
       for (const p of sortedPlayers) {
         p.draw(ctx);
       }
 
-      // Draw Particles
       for (const pt of particles) {
         ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
         ctx.fillStyle = pt.color;
@@ -1804,7 +2158,6 @@
       }
       ctx.globalAlpha = 1;
 
-      // Draw Floating Callout Texts
       for (const ft of floatingTexts) {
         ctx.globalAlpha = Math.min(1, ft.life * 1.4);
         ctx.font = 'bold 13px "Press Start 2P", monospace';
@@ -1816,10 +2169,8 @@
       }
       ctx.globalAlpha = 1;
 
-      // Draw Top-Center Bold White Digital Timer with Crisp Black Outline (Matches screenshot)
       drawTopTimer(ctx);
 
-      // Draw 3-2-1 Countdown Overlay
       if (gameState === 'COUNTDOWN') {
         const num = Math.max(1, Math.ceil(countdownTimer));
         ctx.font = 'bold 54px "Press Start 2P", monospace';
@@ -1832,7 +2183,6 @@
 
       ctx.restore();
 
-      // Clear single-frame key/touch triggers
       for (const k in keysJustPressed) delete keysJustPressed[k];
       touchState.upJustPressed = false;
       touchState.downJustPressed = false;
@@ -1841,7 +2191,9 @@
     }
 
     function drawTopTimer(ctx) {
-      const displaySec = gameState === 'MENU' ? config.duration : Math.ceil(roundTimeLeft);
+      const displaySec = gameState === 'MENU'
+        ? (config.mode === 'arcade' ? 30 : config.duration)
+        : Math.ceil(roundTimeLeft);
       const mins = Math.floor(displaySec / 60);
       const secs = displaySec % 60;
       const timeStr = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
@@ -1866,8 +2218,7 @@
       ctx.restore();
     }
 
-    // --- 12. UI EVENT LISTENERS & TOUCH CONTROLS ---
-    // Mode Buttons
+    // --- 14. UI EVENT LISTENERS & TOUCH CONTROLS ---
     document.querySelectorAll('.mode-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         config.mode = btn.dataset.mode;
@@ -1875,11 +2226,10 @@
           b.className = 'mode-btn pixel-btn bg-slate-800 text-slate-200 font-bold text-xs py-2 px-2 rounded-lg cursor-pointer';
         });
         btn.className = 'mode-btn pixel-btn bg-emerald-500 text-slate-950 font-extrabold text-xs py-2 px-2 rounded-lg cursor-pointer';
-        document.getElementById('botDiffRow').style.display = config.mode === '1p' ? 'flex' : 'none';
+        document.getElementById('botDiffRow').style.display = (config.mode === '1p' || config.mode === 'arcade') ? 'flex' : 'none';
       });
     });
 
-    // Bot Difficulty Buttons
     document.querySelectorAll('.diff-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         config.botDiff = btn.dataset.diff;
@@ -1890,7 +2240,6 @@
       });
     });
 
-    // Arena Buttons
     document.querySelectorAll('.arena-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         config.arena = btn.dataset.arena;
@@ -1901,12 +2250,10 @@
       });
     });
 
-    // Duration Select
     document.getElementById('selectDuration').addEventListener('change', (e) => {
       config.duration = parseInt(e.target.value, 10);
     });
 
-    // Rule Toggle Buttons
     function bindRuleToggle(btnId, key) {
       const btn = document.getElementById(btnId);
       btn.addEventListener('click', () => {
@@ -1929,7 +2276,6 @@
     bindRuleToggle('togglePowerups', 'powerups');
     bindRuleToggle('toggleTaggerBoost', 'taggerBoost');
 
-    // Start, Replay & Menu Buttons
     const isMobileDevice = ('ontouchstart' in window || navigator.maxTouchPoints > 0);
 
     document.getElementById('btnStartMatch').addEventListener('click', () => {
@@ -1937,7 +2283,7 @@
       if (isMobileDevice) {
         enterLandscapeFullscreen();
       }
-      initMatch();
+      startFreshSession();
     });
 
     document.getElementById('btnLandscapeFullscreen').addEventListener('click', () => {
@@ -1950,29 +2296,108 @@
       toggleForceLandscape();
     });
 
+    document.getElementById('btnSoundToggle').addEventListener('click', () => {
+      sfx.muted = !sfx.muted;
+      document.getElementById('soundIcon').innerText = sfx.muted ? '🔇' : '🔊';
+    });
+
     document.getElementById('btnPlayAgain').addEventListener('click', () => {
       sfx.init();
-      initMatch();
+      startFreshSession();
+    });
+
+    document.getElementById('btnReviveWaveAd').addEventListener('click', () => {
+      sfx.init();
+      PortalSDK.requestRewardedAd(() => {
+        arcadeReviveUsed = true;
+        initMatch(true);
+      });
+    });
+
+    document.getElementById('btnDoubleCoinsAd').addEventListener('click', () => {
+      if (coinsDoubledThisRound) return;
+      sfx.init();
+      PortalSDK.requestRewardedAd(() => {
+        coinsDoubledThisRound = true;
+        playerSave.coins += lastRoundCoins;
+        saveProgress();
+        sfx.coin();
+        document.getElementById('roundCoinsEarned').innerText = `🪙 Bonus Claimed! (Total: ${playerSave.coins} Coins)`;
+        document.getElementById('btnDoubleCoinsAd').classList.add('hidden');
+      });
+    });
+
+    document.getElementById('btnDailyBonus').addEventListener('click', () => {
+      sfx.init();
+      const today = new Date().toDateString();
+      if (playerSave.lastDailyDate === today) return;
+      playerSave.lastDailyDate = today;
+      playerSave.coins += 75;
+      saveProgress();
+      sfx.coin();
+      PortalSDK.happytime();
+    });
+
+    document.getElementById('btnResetScores').addEventListener('click', () => {
+      for (let i = 0; i < 4; i++) sessionScores[i] = 0;
+      updateHudScoreboard();
+      document.querySelectorAll('#roundScoreList .pixel-font').forEach(el => {
+        el.innerText = '0 PTS';
+      });
     });
 
     document.getElementById('btnChangeSettings').addEventListener('click', () => {
       document.getElementById('roundOverOverlay').classList.add('hidden');
       document.getElementById('menuOverlay').classList.remove('hidden');
+      players = [];
       gameState = 'MENU';
     });
 
     document.getElementById('btnPauseMenu').addEventListener('click', () => {
-  const menu = document.getElementById('menuOverlay');
-  if (menu.classList.contains('hidden')) {
-    menu.classList.remove('hidden');
-    document.getElementById('roundOverOverlay').classList.add('hidden');
-    players = [];
-    gameState = 'MENU';
-  } else {
-    menu.classList.add('hidden');
-  }
-});
-    // Mobile Multi-Touch Controls Setup (tracks active touch identifiers so moving + jumping simultaneously never drops inputs)
+      const menu = document.getElementById('menuOverlay');
+      if (menu.classList.contains('hidden')) {
+        if (gameState === 'PLAYING') PortalSDK.gameplayStop();
+        menu.classList.remove('hidden');
+        document.getElementById('roundOverOverlay').classList.add('hidden');
+        document.getElementById('skinLockerOverlay').classList.add('hidden');
+        players = [];
+        gameState = 'MENU';
+      } else {
+        menu.classList.add('hidden');
+      }
+    });
+
+    // Skin Locker Handlers
+    function openSkinLocker() {
+      if (gameState === 'PLAYING') {
+        PortalSDK.gameplayStop();
+        gameState = 'MENU';
+      }
+      renderSkinLocker();
+      document.getElementById('skinLockerOverlay').classList.remove('hidden');
+    }
+
+    document.getElementById('btnOpenSkinsHud').addEventListener('click', openSkinLocker);
+    document.getElementById('hudCoinsBtn').addEventListener('click', openSkinLocker);
+    document.getElementById('btnOpenSkinsMenu').addEventListener('click', openSkinLocker);
+    document.getElementById('btnCloseLocker').addEventListener('click', () => {
+      document.getElementById('skinLockerOverlay').classList.add('hidden');
+      if (players.length === 0) {
+        document.getElementById('menuOverlay').classList.remove('hidden');
+      }
+    });
+
+    document.getElementById('btnWatchAdCoins').addEventListener('click', () => {
+      sfx.init();
+      PortalSDK.requestRewardedAd(() => {
+        playerSave.coins += 100;
+        saveProgress();
+        sfx.coin();
+        renderSkinLocker();
+      });
+    });
+
+    // Mobile Multi-Touch Controls
     const touchControlsEl = document.getElementById('touchControls');
     if (isMobileDevice) {
       touchControlsEl.classList.remove('hidden');
@@ -2027,8 +2452,9 @@
     bindTouchButton('touchDown', 'down', true);
     bindTouchButton('touchJump', 'up', true);
 
-    // Boot Game Loop
+    // Initialize UI & Boot Game Loop
+    updateProgressionUI();
     requestAnimationFrame(gameLoop);
   </script>
 </body>
-</html> 
+</html>
